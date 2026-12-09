@@ -15,7 +15,7 @@ import busio
 import digitalio
 from adafruit_ads1x15.analog_in import AnalogIn
 from adafruit_rgb_display import st7789
-from gpiozero import Buzzer, LED
+from gpiozero import LED, Buzzer
 from PIL import Image, ImageDraw
 
 # ---------------------------------------------------------------------------
@@ -87,37 +87,50 @@ def init_hardware():
     return disp, joysticks, red_led, buzzer
 
 
-def get_direction(vx, vy, current_dir):
-    """Wertet analoge Joystick-Rohwerte aus und gibt die neue Bewegungsrichtung zurück.
+def get_direction(vx, vy, last_dir, pending_dir=None):
+    """Wertet analoge Joystick-Rohwerte aus und gibt die nächste Bewegungsrichtung zurück.
 
-    Verhindert direkte 180-Grad-Richtungswechsel und berücksichtigt die
-    verkabelungsbedingte Achseninvertierung.
+    Prüft gegen die zuletzt ausgeführte Richtung (`last_dir`), um schnelle
+    180-Grad-Richtungswechsel innerhalb eines Bewegungsintervalls zu verhindern,
+    und berücksichtigt die verkabelungsbedingte Achseninvertierung.
     """
-    if vx > HIGH_THR and current_dir != (BLOCK_SIZE, 0):
+    if pending_dir is None:
+        pending_dir = last_dir
+
+    if vx > HIGH_THR and last_dir != (BLOCK_SIZE, 0):
         return (-BLOCK_SIZE, 0)
-    if vx < LOW_THR and current_dir != (-BLOCK_SIZE, 0):
+    if vx < LOW_THR and last_dir != (-BLOCK_SIZE, 0):
         return (BLOCK_SIZE, 0)
-    if vy < LOW_THR and current_dir != (0, BLOCK_SIZE):
+    if vy < LOW_THR and last_dir != (0, BLOCK_SIZE):
         return (0, -BLOCK_SIZE)
-    if vy > HIGH_THR and current_dir != (0, -BLOCK_SIZE):
+    if vy > HIGH_THR and last_dir != (0, -BLOCK_SIZE):
         return (0, BLOCK_SIZE)
-    return current_dir
+    return pending_dir
 
 
-def spawn_food():
-    """Erzeugt eine zufällige Futterposition auf dem Spielraster."""
-    return (
-        random.randrange(0, WIDTH, BLOCK_SIZE),
-        random.randrange(0, HEIGHT, BLOCK_SIZE),
-    )
+def spawn_food(occupied=()):
+    """Erzeugt eine zufällige, unbelegte Futterposition auf dem Spielraster."""
+    occupied_set = set(occupied)
+    free_cells = [
+        (x, y)
+        for x in range(0, WIDTH, BLOCK_SIZE)
+        for y in range(0, HEIGHT, BLOCK_SIZE)
+        if (x, y) not in occupied_set
+    ]
+    if not free_cells:
+        return (
+            random.randrange(0, WIDTH, BLOCK_SIZE),
+            random.randrange(0, HEIGHT, BLOCK_SIZE),
+        )
+    return random.choice(free_cells)
 
 
-def move_snake(snake, head, food, score):
+def move_snake(snake, head, food, score, other_snake=()):
     """Bewegt eine Schlange um ein Feld und prüft auf Nahrungsaufnahme."""
     snake.insert(0, head)
     if head == food:
         score += 1
-        food = spawn_food()
+        food = spawn_food(tuple(snake) + tuple(other_snake))
     else:
         snake.pop()
     return snake, food, score
@@ -125,12 +138,16 @@ def move_snake(snake, head, food, score):
 
 def reset_game():
     """Setzt den Spielzustand auf die Ausgangskonfiguration zurück."""
+    snake1 = [(32, 120), (24, 120), (16, 120)]
+    snake2 = [(288, 120), (296, 120), (304, 120)]
     return {
-        "snake1": [(32, 120), (24, 120), (16, 120)],
+        "snake1": snake1,
         "dir1": (BLOCK_SIZE, 0),
-        "snake2": [(288, 120), (296, 120), (304, 120)],
+        "last_dir1": (BLOCK_SIZE, 0),
+        "snake2": snake2,
         "dir2": (-BLOCK_SIZE, 0),
-        "food": spawn_food(),
+        "last_dir2": (-BLOCK_SIZE, 0),
+        "food": spawn_food(snake1 + snake2),
         "score1": 0,
         "score2": 0,
     }
@@ -201,8 +218,8 @@ def main():
             v1x, v1y = joysticks["j1_x"].value, joysticks["j1_y"].value
             v2x, v2y = joysticks["j2_x"].value, joysticks["j2_y"].value
 
-            state["dir1"] = get_direction(v1x, v1y, state["dir1"])
-            state["dir2"] = get_direction(v2x, v2y, state["dir2"])
+            state["dir1"] = get_direction(v1x, v1y, state["last_dir1"], state["dir1"])
+            state["dir2"] = get_direction(v2x, v2y, state["last_dir2"], state["dir2"])
 
             # Spiellogik und Rendering nur im definierten Bewegungsintervall ausführen
             if time.time() - last_move_time >= MOVE_DELAY:
@@ -214,6 +231,8 @@ def main():
                     (state["snake2"][0][0] + state["dir2"][0]) % WIDTH,
                     (state["snake2"][0][1] + state["dir2"][1]) % HEIGHT,
                 )
+                state["last_dir1"] = state["dir1"]
+                state["last_dir2"] = state["dir2"]
 
                 # Kollisionserkennung (Selbst-, Gegner- und Frontalkollision)
                 dead1 = head1 in state["snake1"] or head1 in state["snake2"]
@@ -235,10 +254,10 @@ def main():
                     continue
 
                 state["snake1"], state["food"], state["score1"] = move_snake(
-                    state["snake1"], head1, state["food"], state["score1"]
+                    state["snake1"], head1, state["food"], state["score1"], state["snake2"]
                 )
                 state["snake2"], state["food"], state["score2"] = move_snake(
-                    state["snake2"], head2, state["food"], state["score2"]
+                    state["snake2"], head2, state["food"], state["score2"], state["snake1"]
                 )
 
                 render_frame(disp, image, draw, state)

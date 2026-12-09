@@ -1,9 +1,10 @@
 """Funktionstest für beide analogen Joysticks über den ADS1115 (I2C)."""
 
 import time
+
+import adafruit_ads1x15.ads1115 as ADS
 import board
 import busio
-import adafruit_ads1x15.ads1115 as ADS
 from adafruit_ads1x15.analog_in import AnalogIn
 
 
@@ -38,7 +39,7 @@ def main():
 
     except KeyboardInterrupt:
         print("\n\nJoystick-Test beendet.")
-    except Exception as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         print(f"\nI2C-/Hardware-Fehler: {exc}")
 
 

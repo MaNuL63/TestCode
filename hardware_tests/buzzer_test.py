@@ -1,6 +1,7 @@
 """Funktionstest für den aktiven Buzzer an GPIO 23."""
 
 import time
+
 from gpiozero import Buzzer
 
 BUZZER_PIN = 23
