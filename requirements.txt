@@ -1,0 +1,11 @@
+# Hardware-Abstraktion und Display (ST7789 via SPI)
+adafruit-blinka
+adafruit-circuitpython-rgb-display
+Pillow
+
+# Analog-Digital-Wandler (ADS1115 via I2C) für Joysticks
+adafruit-circuitpython-ads1x15
+
+# GPIO-Steuerung (LED und Buzzer) auf Raspberry Pi 5
+gpiozero
+rpi-lgpio

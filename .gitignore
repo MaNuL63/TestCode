@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtuelle Umgebungen
+venv/
+.venv/
+env/
+ENV/
+
+# IDE & Editoren
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Logs & temporaere Dateien
+*.log
+*.tmp
