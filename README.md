@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/images/banner.jpg" alt="Multi-Snake – 2-Spieler-Snake-Spiel für Raspberry Pi" width="100%">
-</p>
-
 <h1 align="center">Raspberry Pi 5 – 2-Spieler-Snake</h1>
 
 <p align="center">
